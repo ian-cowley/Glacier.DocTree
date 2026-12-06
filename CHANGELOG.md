@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.2
+
+- Aligned `Glacier.Graph` (`1.3.0`) and `Glacier.Polaris` (`1.2.7`) package dependencies.
+
 ## v1.3.1
 
 - Aligned package dependencies on `Glacier.Polaris` `1.2.6`, `Glacier.Graph` `1.2.1`, and `System.IO.Hashing`, hardened GDoc handle/pin disposal, and added table column bounds and cycle checks.
