@@ -2,13 +2,14 @@
 
 # Glacier.DocTree
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0891b2.svg)](LICENSE)
+[![.NET 10+](https://img.shields.io/badge/.NET-10%2B-512bd4.svg)](https://dotnet.microsoft.com/)
 [![Native AOT](https://img.shields.io/badge/Native%20AOT-Compatible-brightgreen.svg)](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
 [![NuGet Version](https://img.shields.io/nuget/v/Glacier.DocTree.svg)](https://www.nuget.org/packages/Glacier.DocTree/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Glacier.DocTree.svg)](https://www.nuget.org/packages/Glacier.DocTree/)
+[![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
 
-`Glacier.DocTree` is a hierarchical Markdown parser, structural chunker, and binary document AST library for .NET 10. It turns Markdown files and code-mixed documents into a navigable tree of headings, paragraphs, lists, and code blocks instead of breaking text mid-section with fixed sliding windows.
+`Glacier.DocTree` is a hierarchical Markdown parser, structural chunker, and binary document AST library for .NET 10+. It turns Markdown files and code-mixed documents into a navigable tree of headings, paragraphs, lists, and code blocks instead of breaking text mid-section with fixed sliding windows.
 
 For retrieval-augmented generation (RAG) and local document tooling, your application can extract breadcrumb-prefixed section bundles (`TreeSearch`), persist trees lazily per node or as memory-mapped `.gdoc` v2 binary archives, slice UTF-8 byte streams with SIMD boundary detection, and offload tables or link graphs into columnar and graph stores.
 
