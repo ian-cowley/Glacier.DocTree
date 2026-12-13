@@ -4,26 +4,27 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0891b2.svg)](LICENSE)
 [![.NET 10+](https://img.shields.io/badge/.NET-10%2B-512bd4.svg)](https://dotnet.microsoft.com/)
-[![Native AOT](https://img.shields.io/badge/Native%20AOT-Compatible-brightgreen.svg)](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
+[![Native AOT](https://img.shields.io/badge/Native%20AOT-Ready-brightgreen.svg)](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
 [![NuGet Version](https://img.shields.io/nuget/v/Glacier.DocTree.svg)](https://www.nuget.org/packages/Glacier.DocTree/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Glacier.DocTree.svg)](https://www.nuget.org/packages/Glacier.DocTree/)
 [![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
+[![Glacier Ecosystem](https://img.shields.io/badge/Glacier-Ecosystem-0891b2.svg)](https://github.com/ian-cowley/Glacier.Ecosystem)
 
-`Glacier.DocTree` is a hierarchical Markdown parser, structural chunker, and binary document AST library for .NET 10+. It turns Markdown files and code-mixed documents into a navigable tree of headings, paragraphs, lists, and code blocks instead of breaking text mid-section with fixed sliding windows.
+`Glacier.DocTree` turns Markdown files and code-mixed documents into a navigable tree of headings, paragraphs, lists, and code blocks for .NET 10+. Instead of slicing text blindly across fixed token windows, your RAG pipeline or local documentation tool can pull whole breadcrumb-prefixed sections (`TreeSearch`) with parent context intact.
 
-For retrieval-augmented generation (RAG) and local document tooling, your application can extract breadcrumb-prefixed section bundles (`TreeSearch`), persist trees lazily per node or as memory-mapped `.gdoc` v2 binary archives, slice UTF-8 byte streams with SIMD boundary detection, and offload tables or link graphs into columnar and graph stores.
+Every parser and traversal avoids call-stack recursion using pooled `ValueDocNodeStack<T>` structures. Trees serialize lazily as per-node JSON directories or memory-mapped CRC-32-verified `.gdoc` v2 binaries, while `SimdDocTreePatchChunker` slices UTF-8 buffers across AVX-512/AVX2/`Vector128` lanes with zero heap allocation and decouplers export tables and links directly into `Glacier.Polaris` and `Glacier.Graph`.
 
-## Install
+![Glacier.DocTree Architecture](assets/architecture.jpg)
+
+## Quick Start
+
+Install from NuGet:
 
 ```bash
 dotnet add package Glacier.DocTree
 ```
 
-Packages referenced by `Glacier.DocTree`: `Glacier.Polaris`, `Glacier.Graph`, and `System.IO.Hashing`.
-
-## Quick Start
-
-Parse a Markdown document into an AST, query a heading section with breadcrumb context, and serialize to `.gdoc` v2 binary:
+Parse Markdown into an AST, query a section with its heading breadcrumb, and save to `.gdoc` v2 binary:
 
 ```csharp
 using Glacier.DocTree.Binary;
@@ -47,33 +48,55 @@ var search = new TreeSearch(root);
 string contextBundle = search.GetLlmContextBundle("Rate Limits");
 // Includes: LOCATION: Document Root > Service Manual > Authentication > Rate Limits
 
-// Persist to memory-mappable .gdoc v2 format and reload
 root.SaveGdoc("manual.gdoc");
 DocNode reloaded = TreeSerializer.DeserializeBinary("manual.gdoc");
 ```
 
-## What You Can Do
+## Key Capabilities
 
-- **Hierarchical Markdown AST (`SpanMarkdownParser` / `MarkdownTreeParser`)**: Parses Markdown (`ReadOnlySpan<char>` or `string`) into nested `DocNode` elements (`Root`, `Header1`–`Header6`, `Paragraph`, `CodeBlock`, `List`) while keeping parent-child ownership intact.
-- **Iterative Search & LLM Bundles (`TreeSearch`)**: Find headings (`FindHeader`), filter content nodes (`FindContainingText`), build cycle-checked section breadcrumbs (`GetSemanticPath`), and format ready-to-prompt text blocks (`GetLlmContextBundle`).
-- **Lazy JSON & Binary `.gdoc` v2 Storage**: Persist directories of per-node JSON files (`TreeSerializer.Serialize` + `DeserializeLazy` via `LazyDocNode`), or serialize single-file CRC-32-verified `.gdoc` v2 binaries (`TreeSerializer`, `Binary.GdocWriter`/`GdocReader`, `GDocWriter`/`GDocReader`, and `GlacierStorageDocExtensions`).
-- **SIMD Byte-Patch Boundary Chunking (`SimdDocTreePatchChunker`)**: Split raw UTF-8 code, Markdown, or JSON buffers into 16-byte `StructuralPatch` descriptors (`ScopeOpen`, `ScopeClose`, `Declaration`, `Statement`, `KeyValuePair`, `DocHeader`, `IndentationCluster`, `VerbatimText`) with zero heap allocation on `ChunkUtf8` and `CountPatches`.
-- **Columnar & Graph Context Decoupling**: Turn Markdown tables into Apache Arrow-aligned `Glacier.Polaris.DataFrame` instances (`ColumnarContextDecoupler`) and extract document hierarchy (`CONTAINS`) and cross-link (`LINKS_TO`) edges into `Glacier.Graph` CSR stores (`GraphContextDecoupler`).
+| Area | What It Provides | Mechanics |
+| :--- | :--- | :--- |
+| **Markdown AST** | Nested `DocNode` elements (`Root`, `Header1`–`Header6`, `Paragraph`, `CodeBlock`, `List`) | Allocation-free `SpanLineEnumerator` (`SpanMarkdownParser` / `MarkdownTreeParser`) |
+| **Iterative Search & Prompts** | `FindHeader`, `FindContainingText`, `GetSemanticPath`, `GetLlmContextBundle` | `ValueDocNodeStack<T>` + Floyd cycle detection |
+| **Lazy JSON & `.gdoc` v2** | Per-node JSON directories (`LazyDocNode`) or single-file `.gdoc` v2 binary archives | Memory-mapped `GdocReader`/`GDocReader`, CRC-32 checksums, Native AOT JSON |
+| **SIMD Patch Chunking** | 16-byte `StructuralPatch` descriptors over UTF-8 code, Markdown, or JSON | AVX-512 / AVX2 / `Vector128` with `0 B` heap allocation on `ChunkUtf8` |
+| **Context Decoupling** | Markdown tables -> `Glacier.Polaris` `DataFrame`; hierarchy & links -> `Glacier.Graph` | `ColumnarContextDecoupler` and `GraphContextDecoupler` |
 
-## Platform & Compatibility
+## Benchmarks
 
-- **Runtime**: .NET 10.0 (`net10.0`), `<IsAotCompatible>true</IsAotCompatible>`, source-generated JSON context (`DocTreeJsonContext`) with no runtime reflection.
-- **SIMD Intrinsics**: `SimdDocTreePatchChunker` accelerates scanning on AVX-512, AVX2 (`Vector256`), and `Vector128` hardware with automatic scalar fallback.
+Measured in `Release` on Windows 11 (`.NET 10.0.16`, AMD Ryzen AI 9 HX 370) on a 200-section Markdown tree (`33,582 B`):
 
-## Documentation
+| Operation | Scope | Mean Latency | Mean Allocated |
+| :--- | :--- | ---: | ---: |
+| `MarkdownTreeParser.Parse` | `33,582 B` Markdown tree | `0.089 ms` | `351,737 B` |
+| `ToGdocBytes` / `LoadGdoc` (`.gdoc` v2) | `79,152 B` CRC-32 archive | `0.416 ms` / `0.656 ms` | `341 KB` / `474 KB` |
+| `SimdDocTreePatchChunker.ChunkUtf8` | `33,582 B` -> `1,002` patches | `0.0114 ms` | **`0 B`** |
 
-- [User Manual](docs/manual.md) — Parsing, `TreeSearch`, lazy JSON and binary `.gdoc` storage, SIMD patch chunking, and context decouplers
-- [Architecture](docs/architecture.md) — Parser level stack, iterative traversal, `.gdoc` v2 binary layout, and SIMD chunker design
-- [Changelog](CHANGELOG.md) — Version history and format notes
-- [Design Background (DEV.to)](https://dev.to/iancowley/why-naive-rag-is-dead-i-built-a-zero-dependency-c-semantic-tree-parser-2ph8) — Original architectural write-up from v1.0
+See [Benchmarks](docs/benchmarks.md) for full details and `.gdoc` SIMD cosine search timings.
 
-## License & Credits
+## Go Deeper
 
-Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Ian Cowley.
+- [Tutorial 01: Getting Started](docs/tutorials/01_getting_started.md) — parse Markdown trees, extract prompt bundles, and chunk UTF-8 with SIMD
+- [User Manual](docs/manual.md) — `TreeSearch`, lazy JSON vs. `.gdoc` v2 persistence, SIMD patch chunking, and decouplers
+- [Architecture](docs/architecture.md) — level stack, iterative traversal, 64-byte `.gdoc` v2 header layout, and SIMD chunker
+- [Benchmarks](docs/benchmarks.md), [Changelog](CHANGELOG.md), and [Demo App](samples/Glacier.DocTree.Demo/Glacier.DocTree.Demo.csproj) — Release timings, release history, and runnable sample
+- [Design Background (DEV.to)](https://dev.to/iancowley/why-naive-rag-is-dead-i-built-a-zero-dependency-c-semantic-tree-parser-2ph8) — original architectural write-up from v1.0
 
-Developed by Ian Cowley, Antigravity (Google DeepMind) and Claude.
+## Part of the Glacier Ecosystem
+
+`Glacier.DocTree` feeds structural document chunks, tables, and entity links straight into the [Glacier Ecosystem](https://github.com/ian-cowley/Glacier.Ecosystem):
+
+- [Glacier.Rag](https://github.com/ian-cowley/Glacier.Rag) — in-process GraphRAG combining dense vectors with entity graphs
+- [Glacier.Graph](https://github.com/ian-cowley/Glacier.Graph) — zero-allocation Forward Star CSR graph store receiving `CONTAINS` and `LINKS_TO` edges
+- [Glacier.Polaris](https://github.com/ian-cowley/Glacier.Polaris) — columnar DataFrame receiving decoupled Markdown tables
+- [Glacier.Bundle](https://github.com/ian-cowley/Glacier.Bundle) — token-budgeted prompt compiler over `DocTree`, `Vector`, `Graph`, and `Polaris`
+
+## Credits & Support
+
+Created by **Ian Cowley** — **[Glacier Software](https://glaciersoftware.dev/)** · MIT License ([LICENSE](LICENSE))  
+Developed with Antigravity (Google DeepMind) and Claude.
+
+- **Website & Docs:** [glaciersoftware.dev](https://glaciersoftware.dev/)
+- **All Repositories:** [github.com/ian-cowley](https://github.com/ian-cowley)
+- **GitHub Sponsors:** [github.com/sponsors/ian-cowley](https://github.com/sponsors/ian-cowley)
+- **Buy Me a Coffee:** [buymeacoffee.com/glaciersoftware](https://buymeacoffee.com/glaciersoftware)
