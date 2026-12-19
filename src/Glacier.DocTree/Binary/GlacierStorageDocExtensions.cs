@@ -59,12 +59,17 @@ public static class GlacierStorageDocExtensions
     internal static GDocWriter BuildGDocWriter(DocNode root, int vectorDim = 768)
     {
         var writer = new GDocWriter(vectorDim: vectorDim);
+        var visited = new HashSet<DocNode>(ReferenceEqualityComparer.Instance);
         using var stack = new ValueDocNodeStack<(DocNode Node, uint ParentId)>();
         stack.Push((root, GDocAstNode.NoNode));
 
         while (stack.Count > 0)
         {
             var (node, parentId) = stack.Pop();
+            if (!visited.Add(node))
+            {
+                throw new InvalidOperationException("Cycle detected in DocNode hierarchy during .gdoc serialization.");
+            }
             var gType = ToGDocType(node.Type);
             ushort flags = (ushort)(ExactNodeTypeTag | ((ushort)node.Type & ExactNodeTypeMask));
             uint nodeId = writer.AddNode(gType, node.Content, parentId: parentId, flags: flags);

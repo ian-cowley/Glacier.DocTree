@@ -579,8 +579,28 @@ namespace Glacier.DocTree.Binary
                     continue;
                 }
 
-                if (entry.ParentIndex >= 0 && entry.ParentIndex < _nodeCount && entry.ParentIndex != i)
+                if (entry.ParentIndex >= 0 && entry.ParentIndex < _nodeCount)
                 {
+                    if (entry.ParentIndex == i)
+                    {
+                        throw new InvalidDataException($"Cycle detected in .gdoc parent link at node {i}.");
+                    }
+
+                    // Walk up parent indices to ensure linking i -> entry.ParentIndex does not form a cycle.
+                    int cursor = entry.ParentIndex;
+                    for (int steps = 0; steps <= _nodeCount && cursor >= 0 && cursor < _nodeCount; steps++)
+                    {
+                        if (cursor == i)
+                        {
+                            throw new InvalidDataException($"Cycle detected in .gdoc parent links involving node {i}.");
+                        }
+                        if (steps == _nodeCount)
+                        {
+                            throw new InvalidDataException("Cycle detected in .gdoc parent links.");
+                        }
+                        cursor = GetNode(cursor).ParentIndex;
+                    }
+
                     if (nodes[entry.ParentIndex] is DocNode parentNode && nodes[i] is DocNode childNode)
                     {
                         parentNode.AddChild(childNode);

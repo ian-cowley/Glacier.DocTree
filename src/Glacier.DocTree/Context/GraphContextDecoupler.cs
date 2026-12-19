@@ -45,6 +45,7 @@ public static class GraphContextDecoupler
     private static void IndexHeadersIterative(DocNode root, Dictionary<string, string> slugToNodeId)
     {
         var slugCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<DocNode>(ReferenceEqualityComparer.Instance);
         using var stack = new ValueDocNodeStack<(DocNode Node, string? ParentKey, int ParentIndex, int Depth, ulong ParentPathHash, string? LastHeaderSlug, string? BoundedSlugPath, int HeaderDepth)>();
         stack.Push((root, null, -1, 0, FnvOffsetBasis64, null, null, 0));
 
@@ -52,6 +53,10 @@ public static class GraphContextDecoupler
         while (stack.Count > 0)
         {
             var (node, parentKey, parentIndex, depth, parentPathHash, lastHeaderSlug, boundedSlugPath, headerDepth) = stack.Pop();
+            if (!visited.Add(node))
+            {
+                throw new InvalidOperationException("Cycle detected in DocNode hierarchy during graph header indexing.");
+            }
             int nodeIndex = counter++;
             string nodeId = BuildNodeKey(node, nodeIndex, parentKey, parentIndex, depth, parentPathHash, out ulong nodePathHash);
             string? nextLastHeaderSlug = lastHeaderSlug;
@@ -118,6 +123,7 @@ public static class GraphContextDecoupler
         GraphStore store,
         Dictionary<string, string> slugToNodeId)
     {
+        var visited = new HashSet<DocNode>(ReferenceEqualityComparer.Instance);
         using var stack = new ValueDocNodeStack<(DocNode Node, string? ParentKey, int ParentIndex, int Depth, ulong ParentPathHash)>();
         stack.Push((root, null, -1, 0, FnvOffsetBasis64));
 
@@ -125,6 +131,10 @@ public static class GraphContextDecoupler
         while (stack.Count > 0)
         {
             var (node, parentKey, parentIndex, depth, parentPathHash) = stack.Pop();
+            if (!visited.Add(node))
+            {
+                throw new InvalidOperationException("Cycle detected in DocNode hierarchy during graph edge extraction.");
+            }
             int nodeIndex = counter++;
             string nodeId = BuildNodeKey(node, nodeIndex, parentKey, parentIndex, depth, parentPathHash, out ulong nodePathHash);
             store.AddNode(nodeId);
