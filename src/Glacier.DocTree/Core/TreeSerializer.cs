@@ -32,6 +32,7 @@ namespace Glacier.DocTree.Core
 
             var previousChildIds = CollectPreviousChildIds(directoryPath);
             var writtenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "root" };
+            var visitedNodes = new HashSet<DocNode>(ReferenceEqualityComparer.Instance) { root };
 
             using var stack = new ValueDocNodeStack<(DocNode Node, string NodeId)>();
             var childFilesToWrite = new List<(DocNode Node, string NodeId, List<string> ChildrenIds)>();
@@ -39,7 +40,12 @@ namespace Glacier.DocTree.Core
             var rootChildrenIds = AllocateChildrenIds(root);
             for (int i = root.Children.Count - 1; i >= 0; i--)
             {
-                stack.Push((root.Children[i], rootChildrenIds[i]));
+                DocNode child = root.Children[i];
+                if (!visitedNodes.Add(child))
+                {
+                    throw new InvalidOperationException("Cycle detected in DocNode hierarchy during serialization.");
+                }
+                stack.Push((child, rootChildrenIds[i]));
             }
 
             while (stack.Count > 0)
@@ -51,7 +57,12 @@ namespace Glacier.DocTree.Core
 
                 for (int i = node.Children.Count - 1; i >= 0; i--)
                 {
-                    stack.Push((node.Children[i], childrenIds[i]));
+                    DocNode child = node.Children[i];
+                    if (!visitedNodes.Add(child))
+                    {
+                        throw new InvalidOperationException("Cycle detected in DocNode hierarchy during serialization.");
+                    }
+                    stack.Push((child, childrenIds[i]));
                 }
             }
 

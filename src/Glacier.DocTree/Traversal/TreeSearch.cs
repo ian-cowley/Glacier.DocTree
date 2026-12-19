@@ -25,12 +25,17 @@ namespace Glacier.DocTree.Traversal
         {
             ArgumentNullException.ThrowIfNull(headerText);
 
+            var visited = new HashSet<DocNode>(ReferenceEqualityComparer.Instance);
             using var stack = new ValueDocNodeStack<DocNode>();
             stack.Push(_root);
 
             while (stack.Count > 0)
             {
                 var current = stack.Pop();
+                if (!visited.Add(current))
+                {
+                    throw new InvalidOperationException("Cycle detected in DocNode hierarchy during header search.");
+                }
                 if (current.Type >= NodeType.Header1 && current.Type <= NodeType.Header6)
                 {
                     if (current.Content.Contains(headerText, comparison))
@@ -57,12 +62,17 @@ namespace Glacier.DocTree.Traversal
             ArgumentNullException.ThrowIfNull(keyword);
 
             var results = new List<DocNode>();
+            var visited = new HashSet<DocNode>(ReferenceEqualityComparer.Instance);
             using var stack = new ValueDocNodeStack<DocNode>();
             stack.Push(_root);
 
             while (stack.Count > 0)
             {
                 var current = stack.Pop();
+                if (!visited.Add(current))
+                {
+                    throw new InvalidOperationException("Cycle detected in DocNode hierarchy during text search.");
+                }
                 if (current.Type == NodeType.Paragraph || current.Type == NodeType.List || current.Type == NodeType.CodeBlock)
                 {
                     if (current.Content.Contains(keyword, comparison))

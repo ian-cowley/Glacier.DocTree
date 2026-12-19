@@ -89,7 +89,7 @@ See [Benchmarks](docs/benchmarks.md) for full details and `.gdoc` SIMD cosine se
 - [Glacier.Rag](https://github.com/ian-cowley/Glacier.Rag) — in-process GraphRAG combining dense vectors with entity graphs
 - [Glacier.Graph](https://github.com/ian-cowley/Glacier.Graph) — zero-allocation Forward Star CSR graph store receiving `CONTAINS` and `LINKS_TO` edges
 - [Glacier.Polaris](https://github.com/ian-cowley/Glacier.Polaris) — columnar DataFrame receiving decoupled Markdown tables
-- [Glacier.Pdf](https://github.com/ian-cowley/Glacier.Pdf) — extracts and sanitizes PDF and HTML text prior to downstream tree chunking
+- [Glacier.Pdf](https://github.com/ian-cowley/Glacier.Pdf) — extracts and sanitizes PDF and HTML text before downstream tree chunking
 - [Glacier.Bundle](https://github.com/ian-cowley/Glacier.Bundle) — token-budgeted prompt compiler over `DocTree`, `Vector`, `Graph`, and `Polaris`
 
 ## Credits & Support
