@@ -71,3 +71,10 @@ appsettings.Secrets.json
 bin/
 obj/
 *.tmp
+
+# Fuzzing & mutation testing local outputs
+fuzz-out/
+fuzz-corpus/
+fuzz-artifacts/
+.tools/
+StrykerOutput/
